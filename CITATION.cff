@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the paper below."
+title: "GeoLAMP"
+url: "https://github.com/ziwang3/GeoLAMP"
+authors:
+  - family-names: Wang
+    given-names: Zi
+  - family-names: Xu
+    given-names: Minghui
+  - family-names: Mukerji
+    given-names: Tapan
+preferred-citation:
+  type: article
+  title: "Geometry-aware Latent Autoregressive Generative Model for PDEs in Complex Domains"
+  authors:
+    - family-names: Wang
+      given-names: Zi
+    - family-names: Xu
+      given-names: Minghui
+    - family-names: Mukerji
+      given-names: Tapan
+  year: 2026
+  journal: "arXiv preprint arXiv:2609.00297"
+  url: "https://arxiv.org/abs/2609.00297"
+  identifiers:
+    - type: other
+      value: "arXiv:2609.00297"

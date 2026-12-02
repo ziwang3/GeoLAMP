@@ -1,0 +1,19 @@
+# Heat transfer: grid-based flow prior.
+#   python scripts/flow_prior/compute_wall_distance.py  --config configs/heat/flow_prior.yaml
+#   python scripts/flow_prior/precompute_coarse_prior.py --config configs/heat/flow_prior.yaml --contour_dir <dir>
+task: heat
+seed: 42
+
+# Wall-distance features (occupancy grid + EDT from the full mesh; fluid = |v| > 0)
+sdf_R: 192
+sdf_closing_iters: 2
+
+# Coarse NS prior on the exact contour geometry. Pass --contour_dir (directory with Contour/,
+# Contour_Append/ and contour_pairing.json).
+prior_G: 256
+prior_mask: contour
+contour_dir: null
+prior_dt: 0.2
+prior_x_buffer: 8
+prior_max_iter: 100000
+prior_batch: 25

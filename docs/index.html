@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GeoLAMP: Geometry-aware Latent Autoregressive Generative Model for PDEs in Complex Domains</title>
+  <meta name="description" content="GeoLAMP learns time-dependent multiphysics in micrometre-scale tortuous geometries with dual graph-neural-operator encoders, latent flow matching and block-wise autoregression.">
+  <meta property="og:title" content="GeoLAMP">
+  <meta property="og:description" content="Geometry-aware Latent Autoregressive generative Model for PDEs in complex domains.">
+  <meta property="og:image" content="static/img/overview.jpg">
+  <link rel="stylesheet" href="static/css/style.css">
+  <script>
+    window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] }, svg: { fontCache: 'global' } };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <p class="eyebrow">Scientific machine learning &middot; Complex geometry &middot; Generative modeling</p>
+    <h1><span class="accent">GeoLAMP</span>: Geometry-aware Latent Autoregressive Generative Model for PDEs in Complex Domains</h1>
+    <p class="authors">
+      <span><a href="https://github.com/ziwang3">Zi Wang</a><sup>*&dagger;</sup></span>
+      <span><a href="https://github.com/minghuix98">Minghui Xu</a><sup>*</sup></span>
+      <span>Tapan Mukerji</span>
+    </p>
+    <p class="affil">Department of Energy Science and Engineering, Stanford University</p>
+    <p class="note"><sup>*</sup>Equal contribution &nbsp; <sup>&dagger;</sup>Corresponding author</p>
+    <nav class="buttons">
+      <a class="btn" href="https://arxiv.org/abs/2609.00297">Paper (arXiv)</a>
+      <a class="btn" href="https://github.com/ziwang3/GeoLAMP">Code</a>
+      <a class="btn" href="#data">Data &amp; checkpoints</a>
+      <a class="btn" href="#bibtex">BibTeX</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="tldr">
+    <p><strong>TL;DR</strong>: GeoLAMP compresses physics on irregular, tortuous micrometre-scale meshes into compact latents with a
+      <em>global + local</em> pair of graph-neural-operator encoders. It then generates the future in latent space with a flow-matching
+      transformer that predicts whole <em>blocks</em> of time steps at once. A cheap grid-based flow prior is fused in to
+      predict the flow field from geometry alone.</p>
+  </section>
+
+  <figure class="wide">
+    <img src="static/img/overview.jpg" alt="GeoLAMP architecture overview" loading="eager">
+    <figcaption><b>Overview.</b> (a) Flow prediction on graph pairs: global (FPS) and local (CBS) encoders built from GNO layers, fused with a
+      grid prior, decoded at arbitrary points. (b) Grid-based flow prior from explicit differentiation with fixed CNN stencils.
+      (c) Latent autoregression of the time-evolving physics with a causal self-attention SiT.</figcaption>
+  </figure>
+
+  <section id="abstract">
+    <h2>Abstract</h2>
+    <p>Solving multiphysics partial differential equations (PDEs) remains a major challenge in scientific computing, especially for highly
+      complex &mu;m-scale tortuous geometries critical to energy and chemical engineering. We address this challenge by proposing a
+      Geometry-aware Latent Autoregressive generative Model for PDEs (GeoLAMP), which solves physics within highly irregular and tortuous
+      structures by decoupling flow and transport physics. GeoLAMP introduces a dual-encoder architecture on graph representations to jointly
+      capture global topology and fine-scale geometric features, enabling an effective transition from real-space fields to compact latent
+      representations. In the latent space, we propose a causal self-attention transformer with flow matching to model temporal dynamics,
+      allowing stable and scalable block-wise autoregressive prediction. In addition, we propose a grid&ndash;graph data fusion scheme that projects
+      low-resolution grid-based approximate priors onto graph representations, improving prediction of flow in tortuous structures. We
+      establish three multiphysics benchmark datasets in complex geometries, covering reactive flow, heat convection, and elasticity. GeoLAMP
+      consistently achieves the most stable autoregression performance on these datasets. Our results provide a systematic study of
+      geometry-aware learning for PDEs in &mu;m-scale complex geometries and offer new insights into block-wise time marching of latent
+      autoregressive PDE modeling via a flow matching framework.</p>
+  </section>
+
+  <section id="method">
+    <h2>Method</h2>
+
+    <div class="cards">
+      <article class="card">
+        <h3><span class="num">1</span> Global &amp; local encoders</h3>
+        <p>The full mesh is dense, so two complementary point sets are selected. <b>Farthest point sampling</b> (global encoder) covers the
+          whole domain, including inlet, outlet and boundaries. <b>Covariance-based sampling</b> (local encoder) ranks the remaining points by
+          neighbourhood isotropy $\kappa_i=\lambda_1/\sum_m\lambda_m$ to densify pore interiors. Each branch maps its points onto a shared
+          $32\times32$ grid with GNO layers,
+          $g_j(y)\approx\sum_{x\in B}\kappa(x,y_j)\,s(x)\,\mu(x)$, and a CNN VAE compresses the grid to a $64\times8\times8$ latent.</p>
+      </article>
+      <article class="card">
+        <h3><span class="num">2</span> Latent flow matching</h3>
+        <p>A scalable interpolant transformer (SiT) learns a transport from Gaussian noise to the next latent state.
+          <b>GeoLAMP-S</b> predicts one step with cross-attention to the two previous latents (plus a velocity latent).
+          <b>GeoLAMP-B</b> patchifies $M{=}8$ conditioning and $M{=}8$ noisy target frames into one token stream. A causal
+          context-to-target mask generates the whole block in parallel, and committed blocks become the next context.</p>
+      </article>
+      <article class="card">
+        <h3><span class="num">3</span> Grid-based flow prior</h3>
+        <p>A low-resolution incompressible Navier&ndash;Stokes solve on the binary structure uses <em>fixed</em> convolution stencils
+          ($K_x$, $K_{xx}$, $K_{xy}$) and runs to steady state at negligible cost. The prior $(u,v,|\mathbf u|,p)$ is pooled to the latent grid
+          with mask-aware averaging over fluid cells only, then fused with the GNO features. The fused encoder predicts the steady velocity from
+          geometry, which then conditions the transport rollout.</p>
+      </article>
+      <article class="card">
+        <h3><span class="num">4</span> Arbitrary decoder</h3>
+        <p>A GNO decoder with node masking maps generated latents back to real space at <em>any</em> set of query points. This allows
+          full-mesh reconstruction (12&ndash;21k vertices) from a model that only ever saw the 4096 selected points.</p>
+      </article>
+    </div>
+
+    <figure>
+      <img src="static/img/latent_paradigms.png" alt="GeoLAMP-S and GeoLAMP-B latent generative paradigms" loading="lazy">
+      <figcaption><b>Two latent autoregressive paradigms.</b> (a) GeoLAMP-S: cross-attention, single-step prediction. (b) GeoLAMP-B: causal
+        self-attention, block-wise prediction. Each target group attends to all conditioning groups and to its own tokens, never to other targets.</figcaption>
+    </figure>
+
+    <figure>
+      <img src="static/img/point_selection.jpg" alt="Global FPS and local CBS point selection examples" loading="lazy">
+      <figcaption><b>Point selection.</b> FPS points (global encoder) and CBS points (local encoder) on the three structure families.</figcaption>
+    </figure>
+  </section>
+
+  <section id="datasets">
+    <h2>Three multiphysics benchmarks in complex geometry</h2>
+    <p>For each dataset, 2,000 structures (porosity 0.55&ndash;0.70) are generated and solved with FEM in COMSOL, then split 1,500 / 300 / 200
+      into train / val / test.</p>
+    <ul class="pill-list">
+      <li><b>Reactive flow</b>: flow-reactive transport in circle-packed porous media</li>
+      <li><b>Heat convection</b>: convective heat transfer in stochastic-field structures</li>
+      <li><b>Elasticity</b>: von Mises stress in foam structures</li>
+    </ul>
+    <figure>
+      <img src="static/img/structures.jpg" alt="Example meso-scale structures" loading="lazy">
+    </figure>
+    <figure>
+      <img src="static/img/dataset.jpg" alt="Example sequences from each dataset" loading="lazy">
+      <figcaption>One example sequence from each dataset.</figcaption>
+    </figure>
+  </section>
+
+  <section id="results">
+    <h2>Results</h2>
+
+    <h3>Long-horizon autoregression</h3>
+    <figure>
+      <img src="static/img/rollouts.jpg" alt="GeoLAMP rollouts versus ground truth" loading="lazy">
+      <figcaption>Predicted velocity (right) and autoregressive rollouts (GeoLAMP, bottom rows, against ground truth, top rows) for (a) heat
+        convection, (b) reactive flow and (c) elasticity.</figcaption>
+    </figure>
+
+    <div class="table-wrap">
+      <table>
+        <caption>Relative $L_2$ error: rollout mean / last step. -S = single-step protocol, -B = block-wise protocol. <b>Bold</b> marks the best result in each group.</caption>
+        <thead>
+          <tr><th rowspan="2">Model</th><th colspan="2">Heat convection</th><th colspan="2">Reactive flow</th><th colspan="2">Elasticity</th></tr>
+          <tr><th>Mean</th><th>Last</th><th>Mean</th><th>Last</th><th>Mean</th><th>Last</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>(-S) OFormer</td><td>0.0060</td><td>0.0134</td><td>0.1101</td><td>0.1384</td><td>9.29</td><td>144.4</td></tr>
+          <tr><td>(-S) GINO</td><td>0.0050</td><td>0.0074</td><td>0.1535</td><td>0.1675</td><td>6.31</td><td>143.5</td></tr>
+          <tr><td>(-S) Transolver</td><td>0.0052</td><td>0.0266</td><td>0.4766</td><td>0.4717</td><td><b>0.2520</b></td><td>1.3703</td></tr>
+          <tr><td>(-S) Latent-DiT</td><td>0.0037</td><td>0.0073</td><td>0.1464</td><td>0.1529</td><td>0.4340</td><td>0.5892</td></tr>
+          <tr class="ours"><td>(-S) GeoLAMP</td><td><b>0.0033</b></td><td><b>0.0063</b></td><td><b>0.1071</b></td><td><b>0.1183</b></td><td>0.4081</td><td><b>0.5154</b></td></tr>
+          <tr class="sep"><td>(-B) Geo-FNO</td><td>0.0041</td><td>0.0071</td><td>0.1369</td><td>0.1580</td><td>0.3676</td><td>0.5420</td></tr>
+          <tr><td>(-B) NUNO</td><td>0.0043</td><td>0.0073</td><td>0.1528</td><td>0.1514</td><td>0.7160</td><td>3.8620</td></tr>
+          <tr><td>(-B) Latent-Det.</td><td>0.0035</td><td>0.0056</td><td>0.0924</td><td>0.1030</td><td>0.4395</td><td>1.9324</td></tr>
+          <tr class="ours"><td>(-B) GeoLAMP</td><td><b>0.0025</b></td><td><b>0.0046</b></td><td><b>0.0789</b></td><td><b>0.0813</b></td><td><b>0.3460</b></td><td><b>0.3823</b></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <figure>
+      <img src="static/img/rollout_rel_l2.png" alt="Relative L2 error along the rollout" loading="lazy">
+      <figcaption>Relative $L_2$ error along the rollout horizon.</figcaption>
+    </figure>
+
+    <h3>Geometry-to-velocity prediction with the coarse flow prior</h3>
+    <div class="table-wrap">
+      <table>
+        <caption>Relative $L_2$ error of the predicted steady velocity. All baselines receive the same coarse-prior channels.</caption>
+        <thead>
+          <tr><th rowspan="2">Model</th><th colspan="3">Reactive flow</th><th colspan="3">Heat convection</th></tr>
+          <tr><th>$u$</th><th>$v$</th><th>$|\mathbf u|$</th><th>$u$</th><th>$v$</th><th>$|\mathbf u|$</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>OFormer</td><td>0.125</td><td>0.183</td><td>0.143</td><td>0.503</td><td>0.665</td><td>0.546</td></tr>
+          <tr><td>GINO</td><td>0.206</td><td>0.278</td><td>0.229</td><td>0.450</td><td>0.569</td><td>0.482</td></tr>
+          <tr><td>Transolver</td><td>0.131</td><td>0.199</td><td>0.153</td><td>0.364</td><td>0.485</td><td>0.396</td></tr>
+          <tr><td>Geo-FNO</td><td>0.142</td><td>0.213</td><td>0.165</td><td>0.382</td><td>0.495</td><td>0.412</td></tr>
+          <tr><td>NUNO</td><td>0.451</td><td>0.573</td><td>0.488</td><td>0.568</td><td>0.690</td><td>0.601</td></tr>
+          <tr class="ours"><td>GeoLAMP</td><td><b>0.097</b></td><td><b>0.135</b></td><td><b>0.109</b></td><td><b>0.177</b></td><td><b>0.246</b></td><td><b>0.196</b></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="grid2">
+      <figure><img src="static/img/velocity_reacflow.jpg" alt="Velocity prediction, reactive flow" loading="lazy"><figcaption>Reactive flow</figcaption></figure>
+      <figure><img src="static/img/velocity_heat.jpg" alt="Velocity prediction, heat convection" loading="lazy"><figcaption>Heat convection</figcaption></figure>
+    </div>
+
+    <h3>Inference-time flexibility</h3>
+    <p>Frame groups share parameters, so a <em>frozen</em> GeoLAMP-B can change its conditioning length $C$ and one-call output length $P$
+      simply by rebuilding the parameter-free attention mask. With $C=8$, going from $P=8$ to $P=10$ or $12$ costs at most 1% accuracy.
+      $P=16$ stays near native accuracy for heat convection (1.01&times;) and elasticity (0.98&times;) while halving the serial calls.</p>
+    <figure>
+      <img src="static/img/shift_sweep.png" alt="Commit-step sweep" loading="lazy">
+      <figcaption>Effect of the commit step (how many predicted frames are kept per block call).</figcaption>
+    </figure>
+
+    <h3>What does the model attend to?</h3>
+    <figure>
+      <img src="static/img/attn_curve.jpg" alt="Attention from target frames to conditioning frames" loading="lazy">
+      <figcaption>Attention from noisy target queries to the conditioning frames. Heat and elasticity favour the most recent states. Reactive flow
+        keeps attending to early frames for near-future targets, consistent with its time-lagged, path-dependent reaction fronts.</figcaption>
+    </figure>
+  </section>
+
+  <section id="data">
+    <h2>Code, data &amp; checkpoints</h2>
+    <p>The model code (global &amp; local VAE, GeoLAMP-S/B, arbitrary decoder, rollout sampling and the grid flow prior)
+      is on <a href="https://github.com/ziwang3/GeoLAMP">GitHub</a>. Pretrained checkpoints
+      will be linked here once they are hosted.</p>
+  </section>
+
+  <section id="bibtex">
+    <h2>BibTeX</h2>
+    <div class="bib">
+      <button class="copy" type="button" onclick="navigator.clipboard.writeText(document.getElementById('bib').innerText); this.textContent='Copied';">Copy</button>
+<pre id="bib">@article{wang2026geolamp,
+  title   = {Geometry-aware Latent Autoregressive Generative Model for PDEs in Complex Domains},
+  author  = {Wang, Zi and Xu, Minghui and Mukerji, Tapan},
+  journal = {arXiv preprint arXiv:2609.00297},
+  year    = {2026},
+  url     = {https://arxiv.org/abs/2609.00297}
+}</pre>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Stanford University &middot; Department of Energy Science and Engineering</p>
+  </div>
+</footer>
+
+</body>
+</html>

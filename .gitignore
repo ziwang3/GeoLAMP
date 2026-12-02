@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Artifacts: never commit data or checkpoints
+*.pt
+*.pth
+*.ckpt
+*.npy
+*.npz
+*.h5
+*.mat
+*.tfrecord
+*.zip
+*.tar.gz
+runs/
+Saving_files*/
+outputs/
+gifs/
+
+# Cluster / editor noise
+slurm-*.out
+*.log
+logs/
+.claude/
+.vscode/
+.idea/
+._*
+.DS_Store
+*.swp

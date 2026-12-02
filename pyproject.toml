@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "geolamp"
+version = "0.1.0"
+description = "GeoLAMP: Geometry-aware Latent Autoregressive generative Model for PDEs in complex domains"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.9"
+authors = [{ name = "Zi Wang" }, { name = "Minghui Xu" }, { name = "Tapan Mukerji" }]
+dependencies = [
+  "torch>=2.1", "timm>=0.9", "einops", "numpy<2", "scipy", "scikit-learn", "matplotlib", "pyyaml",
+]
+
+[project.optional-dependencies]
+fast = ["torch-scatter", "torchdiffeq"]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+include = ["geolamp*"]

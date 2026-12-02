@@ -1,0 +1,9 @@
+torch>=2.1
+timm>=0.9
+einops
+numpy<2
+scipy
+scikit-learn
+matplotlib
+pyyaml
+# optional: torch-scatter (faster GNO aggregation on GPU), torchdiffeq (adaptive ODE samplers)
